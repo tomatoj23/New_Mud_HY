@@ -3,15 +3,18 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 
 import { AuthApiError } from "../../api/auth";
 import { CharacterApiError, type CharacterCreationResult } from "../../api/characters";
+import { GameSocketError } from "../../api/game-socket";
 import { errorMessage } from "../../features/auth/messages";
 import CharacterCreationPanel from "../../features/characters/CharacterCreationPanel.vue";
 import { useAuthStore } from "../../stores/auth";
 import { useCharacterStore } from "../../stores/characters";
+import { useSessionStore } from "../../stores/session";
 
 type Mode = "register" | "login" | "password-reset";
 
 const auth = useAuthStore();
 const characters = useCharacterStore();
+const session = useSessionStore();
 const mode = ref<Mode>("register");
 const email = ref("");
 const verificationCode = ref("");
@@ -36,6 +39,12 @@ const submitLabel = computed(() => {
   return "登录";
 });
 const visibleError = computed(() => (errorCode.value ? errorMessage(errorCode.value) : null));
+const connectionLabel = computed(() => {
+  if (session.phase === "authenticated") return "已连接并完成认证";
+  if (session.phase === "connected") return "已连接，等待认证";
+  if (session.phase === "connecting") return "连接中";
+  return "未连接";
+});
 const currentEmailWasSent = computed(
   () => sentDestination.value !== null && sentDestination.value === email.value.trim(),
 );
@@ -103,6 +112,22 @@ async function loadCharacterWorkspace() {
     characters.loadProfiles(auth.accessToken),
     characters.loadRoster(auth.accessToken),
   ]);
+}
+
+/**
+ * 建立运行时连接并用 access token 绑定 AuthSession。
+ *
+ * 只把认证成功后的脱敏摘要写入内存 store：token 不落 store，终结结果也不留存。
+ */
+async function openGameSession() {
+  if (auth.accessToken === null) return;
+  try {
+    await session.open();
+    await session.authenticate(auth.accessToken);
+  } catch (error) {
+    errorCode.value = error instanceof GameSocketError ? error.code : "SOCKET_UNAVAILABLE";
+    announcement.value = `实时连接不可用：${errorMessage(errorCode.value)}`;
+  }
 }
 
 async function requestVerificationCode() {
@@ -178,6 +203,7 @@ async function submit() {
       characters.clearCharacterState();
       await auth.login(username.value, password.value);
       await loadCharacterWorkspace();
+      await openGameSession();
       announcement.value = "登录成功。认证会话已建立。";
     }
   } catch (error) {
@@ -208,6 +234,7 @@ async function logout() {
   errorCode.value = null;
   try {
     await auth.logout();
+    session.close();
     characters.clearCharacterState();
     announcement.value = "已安全退出。";
   } catch (error) {
@@ -222,6 +249,7 @@ onMounted(async () => {
   try {
     if (await auth.retryPendingRefresh()) {
       await loadCharacterWorkspace();
+      await openGameSession();
       announcement.value = "未确认的会话刷新已安全重试。";
     }
   } catch (error) {
@@ -397,6 +425,13 @@ onBeforeUnmount(stopCountdown);
         <div class="session-panel" data-testid="session-panel">
           <p class="session-state">认证会话已建立</p>
           <p>访问凭据仅保存在当前 JavaScript 运行时内存中。</p>
+          <p data-testid="connection-state">实时连接：{{ connectionLabel }}</p>
+          <p v-if="session.isAuthenticated" data-testid="connection-binding">
+            运行时连接已绑定认证会话 {{ session.authSessionId }}
+          </p>
+          <p v-else-if="session.lastErrorCode !== null" data-testid="connection-error">
+            实时连接未完成：{{ session.lastErrorCode }}
+          </p>
           <div class="session-actions">
             <button type="button" :disabled="busy" data-testid="refresh" @click="refreshSession">
               刷新会话

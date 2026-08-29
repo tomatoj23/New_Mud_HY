@@ -6,6 +6,7 @@ import hmac
 import json
 import uuid
 from datetime import UTC, datetime
+from enum import StrEnum
 from typing import Any
 
 from django.conf import settings
@@ -37,7 +38,20 @@ def encode_access_token(claims: dict[str, Any]) -> str:
     return f"{signing_input}.{signature}"
 
 
-def decode_access_token(token: str) -> dict[str, Any] | None:
+class AccessTokenStatus(StrEnum):
+    """access token 的解析结果。
+
+    过期与无效必须可区分，WebSocket 才能分别返回 `TOKEN_EXPIRED` 与
+    `TOKEN_INVALID`，而不是用同一个笼统错误掩盖两者。
+    """
+
+    VALID = "valid"
+    EXPIRED = "expired"
+    INVALID = "invalid"
+
+
+def inspect_access_token(token: str) -> tuple[AccessTokenStatus, dict[str, Any] | None]:
+    """验签后判定 token 状态；过期时仍返回已验签的 claims。"""
     try:
         encoded_header, encoded_claims, provided_signature = token.split(".")
         signing_input = f"{encoded_header}.{encoded_claims}"
@@ -45,19 +59,25 @@ def decode_access_token(token: str) -> dict[str, Any] | None:
             hmac.new(_signing_key("access"), signing_input.encode(), hashlib.sha256).digest()
         )
         if not hmac.compare_digest(provided_signature, expected_signature):
-            return None
+            return AccessTokenStatus.INVALID, None
         padding = "=" * (-len(encoded_claims) % 4)
         claims = json.loads(base64.urlsafe_b64decode(encoded_claims + padding))
         if not isinstance(claims, dict):
-            return None
-        now = int(datetime.now(UTC).timestamp())
+            return AccessTokenStatus.INVALID, None
         if claims.get("aud") != "new-mud-h5" or not isinstance(claims.get("exp"), int):
-            return None
-        if claims["exp"] <= now:
-            return None
-        return claims
+            return AccessTokenStatus.INVALID, None
+        if claims["exp"] <= int(datetime.now(UTC).timestamp()):
+            return AccessTokenStatus.EXPIRED, claims
+        return AccessTokenStatus.VALID, claims
     except ValueError, TypeError, json.JSONDecodeError:
+        return AccessTokenStatus.INVALID, None
+
+
+def decode_access_token(token: str) -> dict[str, Any] | None:
+    status, claims = inspect_access_token(token)
+    if status is not AccessTokenStatus.VALID:
         return None
+    return claims
 
 
 def materialize_refresh_token(credential_id: uuid.UUID, generation: int) -> str:

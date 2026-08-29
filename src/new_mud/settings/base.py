@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     "new_mud.apps.content",
     "new_mud.apps.identity",
     "new_mud.apps.characters",
+    "new_mud.apps.sessions",
 ]
 
 MIDDLEWARE = [
