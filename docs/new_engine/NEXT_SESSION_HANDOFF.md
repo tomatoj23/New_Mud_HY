@@ -1,4 +1,4 @@
-# 下一会话交接：Issue #18 已关闭，下一入口 #19
+# 下一会话交接：Auth Baseline Amendment 已完成；Issue #18 已关闭，下一入口 #19
 
 > 快照日期：2026-08-29。
 >
@@ -65,10 +65,24 @@ python -m venv .venv                       # 全局 CPython 3.14.2
 - Issue #16 已交付分层证据、SMTP opt-in 边界与正式双轴复审，完整记录见 `20_AUTH_BASELINE_EVIDENCE.md`。`AUTH-005=verified`。
 - Issue #17 已交付版本化 Character 创建、名称策略、REST 与 H5 证据，`CHARACTER-001=implemented`。
 - Issue #18 已交付运行时 `ConnectionSession`（仅内存，不为恢复建持久主表）、固定端点 `/ws/v1/game` 与 `session.authenticate`：只接受 access token，必须解析到仍 active 的 AuthSession/User/GameAccount，绑定不创建 Presence。协议层校验信封与 `seq`（每个连接从 1 严格递增），`session.authenticate` 只按连接本地幂等，新连接必须重新校验并重新绑定，撤销后的重放回库确认会话仍 active 而不返回旧成功。H5 只把脱敏摘要写入内存 store。
-- #18 证据：WebSocket 协议测试 `14 passed`；串行 PostgreSQL 会话契约 `3 passed`；含 PostgreSQL 的全量后端 `332 passed / 1 SMTP skipped`；Ruff 与 format、mypy 91 source files、Django check、migration drift、Vue typecheck、Vitest 24、H5 build 通过；Playwright 桌面视口连接/认证 E2E `1 passed`，三视口完整套件本票未执行。
+- #18 证据：WebSocket 协议测试 `14 passed`；串行 PostgreSQL 会话契约 `3 passed`；含 PostgreSQL 的全量后端 `332 passed / 1 SMTP skipped`；Ruff 与 format、mypy 91 source files、Django check、migration drift、Vue typecheck、Vitest 24、H5 build 通过；Playwright 三视口套件已执行，`desktop-chromium` 视口 `9/9` 通过（含连接/认证 E2E），`mobile-*` 视口不稳定——失败与 #18 无关，原因见 2.3。
 - #18 双轴复审：两条被判为「致命语法错误」的 finding 经核实为误报——`except A, B, C:` 是 Python 3.14 的 PEP 758 合法语法，仓库既有代码同形且全部测试通过。已修复的 hard findings 为：端点路径改为契约冻结的 `/ws/v1/game`（无尾斜杠）、重放前回库确认 AuthSession 仍 active、客户端同连接重试复用 request id、序号缺口即关闭连接重建、跨实例 token 返回 `TOKEN_INVALID`。判定为非阻塞的 judgement 已按建议处理：删除死代码集合与无消费方的 `ping()`/`stale`，提取 `payload_invalid` 消除重复。
 - 复审期间发现一条测试卫生约束：**不要在 `async def` 测试上使用 `override_settings`**。它在本仓库的 async 上下文中无法可靠恢复，`CONTENT_INSTANCE_ID` 与 token TTL 会污染后续测试（曾造成 91 failed / 134 errors）。改为直接构造过期 claims 或更新 GameAccount 字段。
 - 未完成：#19 `presence.enter`/最小 snapshot、#20 `session.resume`/`presence.recover`、Slice 3 takeover；Presence WIP 仍停在 stash（见 1.1）。
+
+### 2.3 已知缺陷：Playwright 三视口 E2E 不稳定（与 #18 无关）
+
+**现象**：同一套 E2E 连续运行，失败数随运行次数递增且不能稳定复现——污染库上依次为 `2 failed` → `13 failed`，换用干净库后为 `13 passed / 6 failed / 8 skipped`。单独运行任一 spec 或任一视口都能通过。桌面视口始终全绿，失败集中在 `mobile-modern-high-dpi` 与 `mobile-ultrawide-landscape`。
+
+**主因：安全通知 heartbeat 没有常驻 worker 刷新。** `authentication_baseline_operations.py` 的 `require_authentication_baseline_operational()` 要求 `verification_delivery_heartbeat_at` 与 `security_notification_heartbeat_at` **两个** heartbeat 都在 `AUTH_VERIFICATION_HEARTBEAT_MAX_AGE_SECONDS` 内 fresh，否则注册/重置返回 `503 VERIFICATION_SERVICE_UNAVAILABLE`。Playwright 的 webServer 只启动 Django `runserver`，从不常驻 `process_security_notifications --watch`，因此第二个 heartbeat 必然随运行时长过期——这解释了「跑得越久失败越多」。
+
+**加重因素：E2E 数据库从不重置。** `scripts/run_playwright_backend.py` 只执行 `migrate`，不重置数据。实测 `new_mud` 库已累积 `1256` 个 `VerificationRateLimitBucket` 行与 `230` 个测试 GameAccount。所有测试共享同一 IP 限流维度，计数累加使 `retry_after` 偏离 60，直接击穿 `auth-flow.spec.ts:109` 的 `toEqual({ status: "accepted", retry_after: 60 })`；换干净库后失败由 13 降到 6，验证了该因素。
+
+**归因证据**：干净库上 6 个失败里 **4 个是 `auth-flow.spec.ts` 的既有测试**（#17 时期编写，#18 未改动），说明失败不来自本票改动。
+
+**修复方向**：让 E2E 后端常驻两个 heartbeat worker（或在测试环境显式刷新 security-notification heartbeat），并在每次运行前重置数据库（`flush` 或使用独立库名，例如本次验证用的 `new_mud_e2e_clean`）。已开 GitHub Issue #21 跟踪，并列入下方 Issue 索引。
+
+**当前约定**：#18 及后续票据的 E2E 证据以 `desktop-chromium` 视口为准；三视口套件在缺陷修复前不作为关闭门禁。
 
 ### 2.2 Issue 索引
 
@@ -86,6 +100,7 @@ python -m venv .venv                       # 全局 CPython 3.14.2
 | #18 | CLOSED；ConnectionSession 与 `session.authenticate` | 无 |
 | #19 | OPEN；`presence.enter` 与最小场景 snapshot | #17、#18 |
 | #20 | OPEN；`session.resume` 与 `presence.recover` | #19 |
+| #21 | OPEN；修复 Playwright 三视口 E2E 的认证运行态 heartbeat 与数据库重置 | 无 |
 
 ## 3. 不得混用的状态
 

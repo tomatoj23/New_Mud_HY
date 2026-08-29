@@ -158,7 +158,7 @@ pytest 仍报告 Daphne 对 Python 3.16 将移除的 asyncio policy API 的两�
 - `session.authenticate` 只按 `(connection_session_id, request_id)` 做连接本地幂等：同 id 同 hash 可安全重放，同 id 不同 hash 返回 `REQUEST_ID_CONFLICT`；新连接即使复用 request id 也必须重新校验 token 并重新绑定。重放前会回库确认 AuthSession 仍 active，因此撤销后的重放不再返回旧成功。
 - 稳定错误码按成因区分：`TOKEN_INVALID`（无效或跨实例不匹配）、`TOKEN_EXPIRED`、`SESSION_REVOKED`、`ALREADY_AUTHENTICATED`、`AUTH_REQUIRED`、`PRESENCE_REQUIRED`、`REQUEST_ID_CONFLICT`、`PAYLOAD_INVALID`、`REQUEST_TYPE_UNSUPPORTED`。认证前的连接不能调用 Presence 或 `state.sync` 请求；认证后尚无 active Presence 时，依赖 Presence 的请求返回 `PRESENCE_REQUIRED`，Presence 生命周期请求由后续票据交付。
 - H5 只把认证成功后的脱敏摘要（`auth_session_id`、`game_account_id`）写入内存 store；access token 与协议终结结果都不进入 store，也不落在 localStorage、sessionStorage、IndexedDB 或 Cookie。同连接重试 `session.authenticate` 复用原 request id，新连接生成新 request id；发现序号缺口即关闭连接并重新认证。
-- 证据：WebSocket 协议测试 14 passed；串行 PostgreSQL 会话契约 3 passed；含 PostgreSQL 的全量后端 332 passed、1 个未 opt-in SMTP skipped；Ruff 与 format、mypy 91 source files、Django check、migration drift 通过；Vue typecheck、Vitest 24、H5 build 通过；Playwright 桌面视口的连接/认证 E2E 通过，三视口完整套件本票未执行。
+- 证据：WebSocket 协议测试 14 passed；串行 PostgreSQL 会话契约 3 passed；含 PostgreSQL 的全量后端 332 passed、1 个未 opt-in SMTP skipped；Ruff 与 format、mypy 91 source files、Django check、migration drift 通过；Vue typecheck、Vitest 24、H5 build 通过；Playwright 三视口套件已执行，`desktop-chromium` 视口 9/9 通过（含连接/认证 E2E），`mobile-*` 视口不稳定。后者是既有测试基础设施缺陷，与 #18 无关：E2E 未常驻 security-notification heartbeat worker，且后端只 migrate 不重置数据库导致限流跨运行累积，见 `NEXT_SESSION_HANDOFF.md` 2.3 节与 GitHub Issue #21。
 - #18 只交付连接建立与 `session.authenticate`；`presence.enter`/最小 snapshot 属于 #19，`session.resume`/`presence.recover` 属于 #20，跨 AuthSession takeover 属于 Slice 3。`AUTH-003` 仍为 `specified`：active/grace PresenceSnapshot 租约、并发 enter 与 takeover 证据尚未产生。
 
 ## 4. 当前状态
@@ -187,7 +187,7 @@ M0 机器合同当前通过且没有 profile blocker；产品里程碑 M0 已 `c
 
 浏览器完整矩阵、容量/soak 报告与五个业务恢复范围仍是 `RELEASE-001` 的发布候选证据，因此 `CLIENT-001`、`NFR-001` 和 `NFR-002` 保持 `blocked`，不因 M0 目标获批或 M1 内部抽样而提前转为 `verified`。
 
-经确认的下一步纵向实施计划见 `plans/m0-e1-tracer-bullets.md`。两个 E0 切片、E1 / Slice 1、Auth Baseline Amendment 与 Issues #17–#18 均保留为可回查记录；frontier 已交给 Issue #19 的 `presence.enter` 与最小场景 snapshot，随后 #20 完成 resume/recover，Slice 3 takeover 仍须独立实施。
+经确认的下一步纵向实施计划见 `plans/m0-e1-tracer-bullets.md`。两个 E0 切片、E1 / Slice 1、Auth Baseline Amendment 与 Issues #17–#18 均保留为可回查记录；frontier 已交给 Issue #19 的 `presence.enter` 与最小场景 snapshot，随后 #20 完成 resume/recover，Slice 3 takeover 仍须独立实施。Issue #21 独立跟踪 Playwright 三视口 E2E 的运行态与数据库重置缺陷；在其修复前，E2E 证据以 `desktop-chromium` 视口为准。
 
 ## 5. 证据映射
 
