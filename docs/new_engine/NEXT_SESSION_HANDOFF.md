@@ -70,7 +70,9 @@ python -m venv .venv                       # 全局 CPython 3.14.2
 - 复审期间发现一条测试卫生约束：**不要在 `async def` 测试上使用 `override_settings`**。它在本仓库的 async 上下文中无法可靠恢复，`CONTENT_INSTANCE_ID` 与 token TTL 会污染后续测试（曾造成 91 failed / 134 errors）。改为直接构造过期 claims 或更新 GameAccount 字段。
 - 未完成：#19 `presence.enter`/最小 snapshot、#20 `session.resume`/`presence.recover`、Slice 3 takeover；Presence WIP 仍停在 stash（见 1.1）。
 
-### 2.3 已知缺陷：Playwright 三视口 E2E 不稳定（与 #18 无关）
+### 2.3 已知缺陷：Playwright 三视口 E2E 不稳定（发现于 #18，但不由 #18 引入）
+
+本缺陷在 Issue #18 收尾阶段的三视口验证中暴露；归因显示它不是 #18 引入的回归，因此 #18 维持关闭，由 GitHub Issue #21 独立跟踪（#21 正文已注明发现来源）。
 
 **现象**：同一套 E2E 连续运行，失败数随运行次数递增且不能稳定复现——污染库上依次为 `2 failed` → `13 failed`，换用干净库后为 `13 passed / 6 failed / 8 skipped`。单独运行任一 spec 或任一视口都能通过。桌面视口始终全绿，失败集中在 `mobile-modern-high-dpi` 与 `mobile-ultrawide-landscape`。
 
