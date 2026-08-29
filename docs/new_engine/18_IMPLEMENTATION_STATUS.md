@@ -150,6 +150,17 @@ pytest 仍报告 Daphne 对 Python 3.16 将移除的 asyncio policy API 的两�
 - 隔离提交树 `b52da13` 的 PostgreSQL 串行全量为 315 passed、1 个未 opt-in SMTP skipped、2 条既知 Daphne warning；Ruff、108 files format、mypy 108 source files、Django check、migration drift、Vue typecheck、Vitest 17、H5 build 与三视口 Playwright 断言通过。正式复审在 `0858610` 修复领域词汇后为 Standards 0 hard / 4 judgement、Spec 0 findings。
 - #17 只完成 Character 创建；ConnectionSession、Presence enter/snapshot、resume/recover 仍分别属于 #18–#20。`CHARACTER-001` 因已有运行实现和分层证据提升为 `implemented`，但 GM 审计、账号退休与发布级证据未齐，不提升为 `verified`；父级 Character Slice 2、M1 与 PublicV1Gate 均未完成。GitHub Issue #17 已回填提交、环境、测试与正式复审结论并关闭。
 
+### 3.11 Engine Stage E1 / Slice 2：Issue #18 ConnectionSession 与 session.authenticate
+
+- Issue #18 已交付运行时 `ConnectionSession`：它只存在于内存，连接关闭即销毁，不为恢复连接建立任何持久主表。固定端点为 `/ws/v1/game`。连接建立只创建 ConnectionSession，不提前创建 Presence。
+- `session.authenticate` 只接受 access token，payload 只能是 `{"access_token": ...}`，refresh token 会被 `PAYLOAD_INVALID` 拒绝；它必须把 token 解析到仍 active 的 AuthSession、User 与 GameAccount，绑定成功不创建 Presence。
+- 协议层按 `11_PROTOCOL_CATALOG.md` 校验 `version`、`request_id` 语法、`type` 与 object payload；`seq` 在每个 ConnectionSession 上从 1 开始严格递增，终结响应携带顶层 `request_id`，事件永不携带。无法提取有效 request id 的畸形信封以应用关闭码 `4400` 关闭连接，不伪造终结响应。
+- `session.authenticate` 只按 `(connection_session_id, request_id)` 做连接本地幂等：同 id 同 hash 可安全重放，同 id 不同 hash 返回 `REQUEST_ID_CONFLICT`；新连接即使复用 request id 也必须重新校验 token 并重新绑定。重放前会回库确认 AuthSession 仍 active，因此撤销后的重放不再返回旧成功。
+- 稳定错误码按成因区分：`TOKEN_INVALID`（无效或跨实例不匹配）、`TOKEN_EXPIRED`、`SESSION_REVOKED`、`ALREADY_AUTHENTICATED`、`AUTH_REQUIRED`、`PRESENCE_REQUIRED`、`REQUEST_ID_CONFLICT`、`PAYLOAD_INVALID`、`REQUEST_TYPE_UNSUPPORTED`。认证前的连接不能调用 Presence 或 `state.sync` 请求；认证后尚无 active Presence 时，依赖 Presence 的请求返回 `PRESENCE_REQUIRED`，Presence 生命周期请求由后续票据交付。
+- H5 只把认证成功后的脱敏摘要（`auth_session_id`、`game_account_id`）写入内存 store；access token 与协议终结结果都不进入 store，也不落在 localStorage、sessionStorage、IndexedDB 或 Cookie。同连接重试 `session.authenticate` 复用原 request id，新连接生成新 request id；发现序号缺口即关闭连接并重新认证。
+- 证据：WebSocket 协议测试 14 passed；串行 PostgreSQL 会话契约 3 passed；含 PostgreSQL 的全量后端 332 passed、1 个未 opt-in SMTP skipped；Ruff 与 format、mypy 91 source files、Django check、migration drift 通过；Vue typecheck、Vitest 24、H5 build 通过；Playwright 桌面视口的连接/认证 E2E 通过，三视口完整套件本票未执行。
+- #18 只交付连接建立与 `session.authenticate`；`presence.enter`/最小 snapshot 属于 #19，`session.resume`/`presence.recover` 属于 #20，跨 AuthSession takeover 属于 Slice 3。`AUTH-003` 仍为 `specified`：active/grace PresenceSnapshot 租约、并发 enter 与 takeover 证据尚未产生。
+
 ## 4. 当前状态
 
 | 对象 | 状态 | 依据 |
@@ -172,11 +183,11 @@ pytest 仍报告 Daphne 对 Python 3.16 将移除的 asyncio policy API 的两�
 | Engine Stage E1 / Slice 1 | `verified` | 8 项切片验收全部通过；范围止于注册与独立登录，不包含 Character、ConnectionSession、Presence、恢复控角或 takeover |
 | `RELEASE-001` / PublicV1Gate | `blocked` | V6 gate 已定义，尚无公开试运行、完整恢复、ReleaseManifest 或公开资料证据；不影响 M1/E0 的内部状态 |
 
-M0 机器合同当前通过且没有 profile blocker；产品里程碑 M0 已 `complete`，其追踪记录 `MILESTONE-001` 与 `ENGINE-001 / Engine Stage E0` 均为 `verified`。Issue #9 固定 E1 / Slice 1 的历史注册与登录证据；Auth Baseline Amendment 的运行实现与分层验收已完成，`AUTH-005=verified`。Issue #17 已交付 Character 创建且 `CHARACTER-001=implemented`；M1、`MILESTONE-002` 与父级 Character Slice 2 仍未完成，下一 frontier 是 Issue #18。
+M0 机器合同当前通过且没有 profile blocker；产品里程碑 M0 已 `complete`，其追踪记录 `MILESTONE-001` 与 `ENGINE-001 / Engine Stage E0` 均为 `verified`。Issue #9 固定 E1 / Slice 1 的历史注册与登录证据；Auth Baseline Amendment 的运行实现与分层验收已完成，`AUTH-005=verified`。Issue #17 已交付 Character 创建且 `CHARACTER-001=implemented`；Issue #18 已交付运行时 ConnectionSession 与 `session.authenticate`。M1、`MILESTONE-002` 与父级 Character Slice 2 仍未完成，下一 frontier 是 Issue #19。
 
 浏览器完整矩阵、容量/soak 报告与五个业务恢复范围仍是 `RELEASE-001` 的发布候选证据，因此 `CLIENT-001`、`NFR-001` 和 `NFR-002` 保持 `blocked`，不因 M0 目标获批或 M1 内部抽样而提前转为 `verified`。
 
-经确认的下一步纵向实施计划见 `plans/m0-e1-tracer-bullets.md`。两个 E0 切片、E1 / Slice 1、Auth Baseline Amendment 与 Issue #17 Character 创建均保留为可回查记录；frontier 已交给 Issue #18 的 ConnectionSession/`session.authenticate`，随后 #19/#20 完成进入与恢复，Slice 3 takeover 仍须独立实施。
+经确认的下一步纵向实施计划见 `plans/m0-e1-tracer-bullets.md`。两个 E0 切片、E1 / Slice 1、Auth Baseline Amendment 与 Issues #17–#18 均保留为可回查记录；frontier 已交给 Issue #19 的 `presence.enter` 与最小场景 snapshot，随后 #20 完成 resume/recover，Slice 3 takeover 仍须独立实施。
 
 ## 5. 证据映射
 
@@ -189,7 +200,8 @@ M0 机器合同当前通过且没有 profile blocker；产品里程碑 M0 已 `c
 | `AUTH-004` | Issue #9 的 RecoveryCode/合并限流/User 全会话撤销历史证据；ADR-0005 与 Issue #10 记录有意退役，ID 不复用 |
 | `IDENTITY-001` | Issue #9 的 User/GameAccount 数据库唯一约束、迁移与并发证据 |
 | `AUTH-005` | Issue #10、CONTEXT/ADR-0005 至 0008、V6/08/13/15/16 权威与认证文档合同；Issues #11–#15 的权威和实现链；Issue #16 与 `20_AUTH_BASELINE_EVIDENCE.md` 的分层验证和正式双轴复审 |
-| `AUTH-006` | 11/13/15 的 PresenceRecovery 与 takeover 分离合同；#17 未实现恢复，仍等待 #20 与后续 takeover |
+| `AUTH-003` | Issue #18 的 `src/new_mud/apps/sessions/`、`tests/test_session_authenticate_protocol.py`、`tests/test_postgres_session_authenticate_contract.py`、`client/src/api/game-socket.ts` 与 `client/src/stores/session.ts`；PresenceSnapshot 租约、并发 enter 与 takeover 证据仍缺 |
+| `AUTH-006` | 11/13/15 的 PresenceRecovery 与 takeover 分离合同；#17–#18 未实现恢复，仍等待 #20 与后续 takeover |
 | `CHARACTER-001` | Issue #17、`src/new_mud/apps/characters/`、Character REST/PostgreSQL 合同、`client/src/features/characters/` 与三视口 H5 E2E；GM 审计、账号退休和发布级证据仍缺 |
 | `CONVERT-001` | `contracts/v1/artifacts/`、`scripts/generate_source_contracts.py`、`tests/test_contracts.py` |
 | `CLIENT-001` | `browser-matrix.json` 已批准且冻结目标版本；Issue #9 已有 Slice 1 的桌面/现代移动自动 E2E，但实际 `tested_versions` 与完整发布矩阵尚缺 |

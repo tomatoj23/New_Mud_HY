@@ -1,8 +1,8 @@
-# 下一会话交接：Auth Baseline Amendment 已完成；Issue #17 已关闭，下一入口 #18
+# 下一会话交接：Issue #18 已关闭，下一入口 #19
 
 > 快照日期：2026-08-29。
 >
-> 当前本地基线：`main` 已包含 Issue #17 的实现链及收尾提交 `b52da13`、复审修复 `0858610`、证据同步 `03340a8` 与本交接的前一版 `e48694e`；快照时 `origin/main=59fe7bf`，本地提交尚未 push。Issue #17 的八项验收、最终双轴复审、GitHub 证据回填和关闭均已完成。
+> 当前本地基线：`main` 已包含 Issue #18 的连接/认证实现提交、证据同步提交与本交接更新；Issue #18 的八项验收、双轴复审、GitHub 证据回填和关闭均已完成。
 >
 > 本文件是无会话记忆时的现行启动入口。它汇总继续工作必需的仓库状态、已完成边界、固定决策、未完成证据和启动顺序；不创造需求、合同或正式状态。冲突时按 `docs/19_documentation_governance.md` 回到对应权威来源。
 
@@ -21,14 +21,34 @@ git log -8 --decorate --oneline
 
 期望结果：
 
-- 分支是 `main`。快照时工作树应有三项：本文件 `docs/new_engine/NEXT_SESSION_HANDOFF.md` 是本次 #17 交接更新；`src/new_mud/apps/characters/models.py` 已修改、`src/new_mud/apps/characters/migrations/0005_presencesnapshot_resumeticketcredential_and_more.py` 未跟踪，后两项是必须保留的后续票据 WIP。提交本文件后只应剩后两项；若状态不同，先审计来源，不得用还原或清理命令覆盖它们。
-- `HEAD` 必须至少包含 `03340a8`，并保留 #17 的 `21449cf`、`ba80f9d`、`2e119d5`、`f615d08`、`ee2b023`、`7266fd8`、`b52da13` 与 `0858610`。快照时 `origin/main` 是 `59fe7bf`；本地 ahead 会随本交接提交增长，不作为固定合同。出现 behind 或关键提交缺失时先审计提交来源。
-- Issue #9 的 E1 / Slice 1 历史提交仍可回查；Issue #10 是现行认证修订规格；Issue #11 是权威同步检查点。
-- GitHub 原生子票 #11–#16 与阻塞链 `#11 -> #12 -> #13 -> #14 -> #15 -> #16` 均已关闭。
-- Character Slice 2 已拆为 #17–#20：#17 Character 创建、#18 ConnectionSession/`session.authenticate`、#19 `presence.enter`/最小 snapshot、#20 `session.resume`/`presence.recover`。#17 已关闭；#19 声明阻塞于 #17/#18，#20 声明阻塞于 #19。
-- 当前工作入口是 #18。父级 Slice 2 清单只追踪贡献与防止越界，不把 #19/#20 验收并入 #18。
+- 分支是 `main`。快照时工作树除本文件外应干净：Issue #18 的实现、测试与证据同步已提交。
+- `HEAD` 必须至少包含 Issue #18 的实现提交 `79f91a6` 与随后的证据/交接提交，并保留 #17 的 `21449cf`、`ba80f9d`、`2e119d5`、`f615d08`、`ee2b023`、`7266fd8`、`b52da13`、`0858610`、`03340a8`、`e48694e`、`97d3eba`。出现 behind 或关键提交缺失时先审计提交来源。
+- **远端与 issue tracker 分离**：`origin` 指向 `https://github.com/tomatoj23/New_Mud_HY`（代码），而 Issues 存放在 `tomatoj23/New_Mud_Codex`。所有 `gh issue` 命令必须显式带 `-R tomatoj23/New_Mud_Codex`，否则解析失败。
+- GitHub 原生子票 #11–#18 均已关闭。#19 声明阻塞于 #17/#18，#20 声明阻塞于 #19。
+- 当前工作入口是 #19（`presence.enter` 与最小场景 snapshot）。父级 Slice 2 清单只追踪贡献与防止越界，不把 #20 验收并入 #19。
 
-若本机 PATH 找不到全局 `gh`，使用 `artifacts\reports\gh-cli\expanded\bin\gh.exe`；先重新读取 Issues #17–#20 及评论，远端状态覆盖本快照。当前已验证环境是 Windows 10 `10.0.19045`、仓库 `.venv` 中的 CPython `3.14.2`、PostgreSQL `18.4` 和 `requirements.lock` 的精确依赖。
+### 1.1 Presence WIP 的当前位置（重要）
+
+Issue #17 时期工作树中的 `PresenceSnapshot`/`ResumeTicketCredential` 与 migration `0005` 仍未完成，属于 #19/#20 方向的 WIP。它们已不在工作树，而是保存在本地 git 引用中：
+
+- 工作树改动与未跟踪文件在 stash：`presence-wip-before-remote-sync-20260829`（用 `git stash list` / `git stash show --include-untracked` 查看）。
+- 同步前本地独有的提交 `009e737`（`chore: ignore .codebuddy and sync doc references to New_Mud_HY`）保留在分支 `backup/pre-sync-20260829`。
+
+接手 #19/#20 时先恢复 WIP 并解决复审记录的一致性边界：ticket 重复保存 snapshot 的 AuthSession/GameAccount/Character/generation，但尚无跨行一致性数据库合同，必须决定增加约束/trigger 还是从 snapshot 派生。
+
+### 1.2 本地环境
+
+仓库不含 `.venv` 时按以下顺序重建（已验证可用）：
+
+```powershell
+python -m venv .venv                       # 全局 CPython 3.14.2
+.\.venv\Scripts\python.exe -m pip install -r requirements.lock
+.\.venv\Scripts\python.exe -m pip install -e . --no-deps
+```
+
+`pip install -e .` 必需：`tests/test_contracts.py` 用子进程导入 `new_mud.settings`，未安装项目时该测试失败。
+
+若本机 PATH 找不到全局 `gh`，使用 `artifacts\reports\gh-cli\expanded\bin\gh.exe`；先重新读取 Issues #19–#20 及评论，远端状态覆盖本快照。当前已验证环境是 Windows 10 `10.0.19045`、CPython `3.14.2`、PostgreSQL `18.4`、`requirements.lock` 精确依赖，以及 Playwright 使用系统 Edge（需设置 `PLAYWRIGHT_CHANNEL=msedge`，本机未下载 Chromium）。
 
 ## 2. 当前结论
 
@@ -37,19 +57,18 @@ git log -8 --decorate --oneline
 - 产品里程碑 M0 已 `complete`；`MILESTONE-001` 与 `ENGINE-001 / Engine Stage E0` 已 `verified`。
 - Issue #9 / Engine Stage E1 / Slice 1 仍是当时注册、普通登录、refresh/logout、RecoveryCode 与 H5 single-flight 的已验证历史事实。
 - Issue #10 已批准 `AUTH-005`：VerifiedContactMethod 与 VerificationChallenge 取代 RecoveryCode，当前渠道只启用 email。
-- Issue #11 已把 V6、冻结合同、追踪、状态、差异、路线、tracer plan 和本交接统一到新认证权威；本票没有修改数据库、运行配置或业务行为。
+- Issue #11 已把 V6、冻结合同、追踪、状态、差异、路线、tracer plan 和本交接统一到新认证权威。
 - Issue #12 已交付 registration-verification REST、应用层 crypto/lookup、PostgreSQL 持久合并限流、加密 outbox 与独立 worker。
-- Issue #13 已交付已验证邮箱最终注册与 H5：register 原子消费权威 challenge，创建 User、当前实例 GameAccount 和唯一 VerifiedContactMethod，保持零认证状态；跨 lookup key 轮换不会复活已替代旧码。
-- Issue #14 已由 Git `638e8cf` 交付邮箱密码重置、即时认证撤销、安全通知 outbox 与 H5：request 保持非枚举且只为合格身份产生 challenge/outbox，confirm 原子消费 challenge、更新密码并撤销 User 跨实例全部旧认证；成功不自动登录、不改变 GameAccount lifecycle，通知投递失败不回滚密码事务。该票交付时 identity 叶节点是 `0008_security_notification_outbox`，安全通知 worker 入口是 `python manage.py process_security_notifications`。
-- Issue #15 已交付 RecoveryCode 不可逆退役与认证基线受控切换：identity `0009_retire_recovery_codes` 撤销全部 active code、保留 User/GameAccount/历史行并禁止新增 active；`0010_authentication_baseline_runtime_state` 可逆增加初始 fail-closed 的 verification-delivery/security-notification heartbeat 与共享 provider circuit/probe；旧 recover/rotate 不解析请求或凭据，统一返回 `410 RECOVERY_CODE_RETIRED`。注册和重置只在两个 heartbeat fresh、circuit closed 且静态 cutover/keyring/operator kill switch 完整时共同开放；生产启动还拒绝测试 bypass，普通密码登录不依赖验证基础设施。
-- #15 关闭基线已通过 `RUN_POSTGRES_TESTS=1` 串行全量 284 项、认证 API 67 项、运行态/投递 100 项、生产 health 20 项、PostgreSQL identity/migrations 29 项、Vue typecheck、Vitest 12 项、H5 build、Playwright 13 passed/8 skipped、Ruff、94 files format、mypy 93 source files、Django check、migration drift、`pip check`、npm critical audit 与 57,156 项 M0 合同；默认自动邮件测试保持零公网。
-- Issue #16 的 PostgreSQL、迁移往返、Python/前端静态与构建、隔离数据库 H5 E2E、秘密与依赖检查已执行。真实 SMTP 因没有显式 opt-in、收件人和秘密授权准确记录为 1 skipped；关闭后的网络恢复复核已校验并运行官方 gitleaks `v8.30.1`，12 个确认是合成测试口令的历史命中以精确 fingerprint 豁免，全历史重扫为 `no leaks found`，CI 官方 gate 保留。首轮 Standards 1 hard / 1 judgement 与 Spec 2 hard / 0 scope creep 已由 `4c5a4b3` 修复；正式复审为 Standards 0 hard / 1 judgement、Spec 0 hard / 0 观察，完整记录见 `20_AUTH_BASELINE_EVIDENCE.md`。
-- CONTEXT 与 ADR-0005 至 ADR-0008 固定联系方式权威、密文/lookup 分离、持久 outbox 和 Access Token 必须解析 active AuthSession。
-- Auth Baseline Amendment 的运行实现、证据验收与 Issue 回填均已完成，`AUTH-005=verified`。
-- Issue #17 已实现版本化 `CharacterCreationProfile`、`Character`/`CharacterOwnership`、每 GameAccount 首发单角色容量、创建证据和幂等记录、完整 NFKC/名称策略、active/retired roster、REST profile/roster/create、H5 创建与重登展示。`b52da13` 补齐 Unicode 16 CJK Extension H `U+31350..U+323AF`，并把 H5 长度限制改为 Unicode code point 计数。
-- #17 聚焦验证为后端 REST `21 passed`、PostgreSQL Character 合同 `7 passed`、Character store `5 passed`。隔离提交树 PostgreSQL 严格串行全量为 `315 passed / 1 SMTP skipped`；Ruff/108 files format/mypy 108 source files/Django check/migration drift/typecheck/Vitest 17/H5 build 均通过。Playwright 三视口执行 24 个槽位（16 passed / 8 expected skipped），三个视口的 12-code-point Extension H 创建与重登断言均通过；Windows 清理挂起后确认 8000/5173 无监听且相关进程为 0。
-- #17 最终双轴复审以实际起点 `b960ccb` 为固定点：Standards 唯一 hard finding 已由 `0858610` 修复，复审为 `0 hard / 4 judgement`；Spec 为 `0 findings`，八项验收全部覆盖且无 #18–#20 scope creep。4 个 judgement 是 CharacterDisplayName 值对象、profile identity data clump、grant resolver 重复和 Character 文案模块位置，均为非阻塞后续深化候选。
-- 工作树中的 `PresenceSnapshot`/`ResumeTicketCredential` 与 migration `0005` 是 #19/#20 方向的未完成 WIP，不属于 #17 完成度或收尾提交。复审另记录一个中等级 WIP 观察：ticket 重复保存 snapshot 的 AuthSession/GameAccount/Character/generation，但尚无跨行一致性数据库合同；后续实现必须决定增加约束/trigger 还是从 snapshot 派生。
+- Issue #13 已交付已验证邮箱最终注册与 H5：register 原子消费权威 challenge，创建 User、当前实例 GameAccount 和唯一 VerifiedContactMethod，保持零认证状态。
+- Issue #14 已交付邮箱密码重置、即时认证撤销、安全通知 outbox 与 H5。
+- Issue #15 已交付 RecoveryCode 不可逆退役与认证基线受控切换；旧 recover/rotate 统一返回 `410 RECOVERY_CODE_RETIRED`。
+- Issue #16 已交付分层证据、SMTP opt-in 边界与正式双轴复审，完整记录见 `20_AUTH_BASELINE_EVIDENCE.md`。`AUTH-005=verified`。
+- Issue #17 已交付版本化 Character 创建、名称策略、REST 与 H5 证据，`CHARACTER-001=implemented`。
+- Issue #18 已交付运行时 `ConnectionSession`（仅内存，不为恢复建持久主表）、固定端点 `/ws/v1/game` 与 `session.authenticate`：只接受 access token，必须解析到仍 active 的 AuthSession/User/GameAccount，绑定不创建 Presence。协议层校验信封与 `seq`（每个连接从 1 严格递增），`session.authenticate` 只按连接本地幂等，新连接必须重新校验并重新绑定，撤销后的重放回库确认会话仍 active 而不返回旧成功。H5 只把脱敏摘要写入内存 store。
+- #18 证据：WebSocket 协议测试 `14 passed`；串行 PostgreSQL 会话契约 `3 passed`；含 PostgreSQL 的全量后端 `332 passed / 1 SMTP skipped`；Ruff 与 format、mypy 91 source files、Django check、migration drift、Vue typecheck、Vitest 24、H5 build 通过；Playwright 桌面视口连接/认证 E2E `1 passed`，三视口完整套件本票未执行。
+- #18 双轴复审：两条被判为「致命语法错误」的 finding 经核实为误报——`except A, B, C:` 是 Python 3.14 的 PEP 758 合法语法，仓库既有代码同形且全部测试通过。已修复的 hard findings 为：端点路径改为契约冻结的 `/ws/v1/game`（无尾斜杠）、重放前回库确认 AuthSession 仍 active、客户端同连接重试复用 request id、序号缺口即关闭连接重建、跨实例 token 返回 `TOKEN_INVALID`。判定为非阻塞的 judgement 已按建议处理：删除死代码集合与无消费方的 `ping()`/`stale`，提取 `payload_invalid` 消除重复。
+- 复审期间发现一条测试卫生约束：**不要在 `async def` 测试上使用 `override_settings`**。它在本仓库的 async 上下文中无法可靠恢复，`CONTENT_INSTANCE_ID` 与 token TTL 会污染后续测试（曾造成 91 failed / 134 errors）。改为直接构造过期 claims 或更新 GameAccount 字段。
+- 未完成：#19 `presence.enter`/最小 snapshot、#20 `session.resume`/`presence.recover`、Slice 3 takeover；Presence WIP 仍停在 stash（见 1.1）。
 
 ### 2.2 Issue 索引
 
@@ -63,8 +82,8 @@ git log -8 --decorate --oneline
 | #14 | 已关闭；邮箱密码重置、即时认证撤销、安全通知与 H5 | #13 |
 | #15 | 已关闭；RecoveryCode 退役与认证基线原子切换 | #14 |
 | #16 | 已关闭；分层证据、SMTP opt-in 边界与正式双轴复审 | #15 |
-| #17 | CLOSED；版本化 Character 创建、全量验证、双轴复审与 GitHub 回填均已完成 | 无 |
-| #18 | OPEN；ConnectionSession 与 `session.authenticate` | 无 |
+| #17 | 已关闭；版本化 Character 创建 | 无 |
+| #18 | CLOSED；ConnectionSession 与 `session.authenticate` | 无 |
 | #19 | OPEN；`presence.enter` 与最小场景 snapshot | #17、#18 |
 | #20 | OPEN；`session.resume` 与 `presence.recover` | #19 |
 
@@ -79,8 +98,8 @@ git log -8 --decorate --oneline
 | `AUTH-004` | `retired` | RecoveryCode + PresenceRecovery 的旧复合追踪项已拆开，ID 不复用 |
 | `IDENTITY-001` | `verified` | 每实例一个 User 永久映射一个 GameAccount 已由 Issue #9 验证 |
 | `AUTH-005` | `verified` | Issues #11–#16 已交付权威、运行实现、分层验证和无未解决 hard finding 的正式双轴复审 |
-| `AUTH-003` | `specified` | #17 已实现首发单 Character；active/grace PresenceSnapshot 租约、并发 enter 与 takeover 证据仍在 #19 及 Slice 3 |
-| `AUTH-006` | `specified` | PresenceRecovery 属于未来 Character Slice 2，takeover 仍独立 |
+| `AUTH-003` | `specified` | #18 已交付连接与认证；active/grace PresenceSnapshot 租约、并发 enter 与 takeover 证据仍在 #19 及 Slice 3 |
+| `AUTH-006` | `specified` | PresenceRecovery 属于 #20，takeover 仍独立 |
 | `CHARACTER-001` | `implemented` | #17 已验证 Character 创建；GM 审计、账号退休和发布级关闭恢复证据仍缺，不得提前宣称 verified |
 | `CLIENT-001`、`NFR-001`、`NFR-002` | `blocked` | 完整浏览器、容量/soak 与发布级恢复证据未完成 |
 | `RELEASE-001` / PublicV1Gate | `blocked` | 尚不具备公开接纳真实玩家的发布证据 |
@@ -92,11 +111,11 @@ git log -8 --decorate --oneline
 - 登录仍只使用账号名和密码；邮箱、未来手机号不是登录名、passwordless 或 MFA。
 - 新注册必须先验证 email，最终事务创建 User、当前实例 GameAccount 与 VerifiedContactMethod，但创建零 AuthSession/token/Character/Presence。
 - password reset 只使用 purpose 隔离的短期 VerificationChallenge，成功后撤销 User 跨实例全部 AuthSession/family/credential，不改变 GameAccount lifecycle，也不自动登录。
-- RecoveryCode 已停止签发、展示与消费，旧 recover/rotate 统一返回 `410 RECOVERY_CODE_RETIRED`；兼容路由仍须在 Public V1 前删除，该后续要求不得因 #15 关闭而丢失。
+- RecoveryCode 已停止签发、展示与消费，旧 recover/rotate 统一返回 `410 RECOVERY_CODE_RETIRED`；兼容路由仍须在 Public V1 前删除。
 - 完整联系方式只保存应用层密文；精确查询和唯一性只使用独立 keyed lookup digest；Django `User.email` 保持为空。
-- HTTP 不同步发送 SMTP。VerificationDeliveryOutbox 与独立 worker 负责验证码投递、同 code 重试、provider 接受后激活和 terminal payload 擦除；密码重置成功通知使用独立 SecurityNotificationOutbox，投递失败不回滚已提交的密码事务。两个 worker 以 `--watch` 长驻并在空轮询时刷新 heartbeat；全局 transient/connect/HELO/auth/sender 故障打开共享 circuit，冷却后由唯一无邮件 probe 恢复，收件人/DATA 的单消息临时或永久失败只重试/终结对应任务而不打开全局 circuit。
-- 格式有效的 request 返回非枚举 202；request 需要 `Idempotency-Key`，限流状态持久化到 PostgreSQL，并合并联系方式、IP 和匿名设备维度。
-- 每个受保护 HTTP/WebSocket 入口必须把 access token 解析到仍 active 的 AuthSession；JWT 剩余寿命不能绕过撤销。
+- HTTP 不同步发送 SMTP。两个 worker 以 `--watch` 长驻并刷新 heartbeat；全局故障打开共享 circuit，单消息失败只重试/终结对应任务。
+- 格式有效的 request 返回非枚举 202；request 需要 `Idempotency-Key`，限流状态持久化到 PostgreSQL。
+- 每个受保护 HTTP/WebSocket 入口必须把 access token 解析到仍 active 的 AuthSession；JWT 剩余寿命不能绕过撤销。WebSocket 只接受 access token，refresh token 不进入 WebSocket payload。
 - 默认自动测试使用 fake/locmem 邮件适配器且零公网。163 SMTP 只用于显式 opt-in 的开发 smoke；秘密只从 Git 忽略的本地环境文件或部署 secret manager 注入。
 
 ## 5. 历史边界
@@ -106,21 +125,21 @@ git log -8 --decorate --oneline
 - ADR-0004 已由 ADR-0005 取代其中 RecoveryCode 决策；其“不自动恢复 Presence”以及 PresenceRecovery 与显式 takeover 分离的边界继续成立。
 - `requirements_v5.md`、归档 handoff 与旧工作日志保持只读历史，不回写新决策。
 
-## 6. Issue #17 收尾边界
+## 6. Issue #18 收尾边界
 
 - SMS provider、手机号国家规则、短信模板报备、成本、consent 与发送限制。
 - 邮箱/手机号作为登录名、passwordless、MFA 或微信登录。
 - 联系方式管理页面、自助换绑、24 小时 replacement worker。
 - 账号关闭、重新启用、永久退休任务与公开端点。
-- #17 只完成 Character 创建。ConnectionSession/`session.authenticate` 属于 #18，`presence.enter`/snapshot 属于 #19，resume/recover 属于 #20；跨 AuthSession takeover 属于 Slice 3。
-- 保留当前 Presence 模型/migration WIP，但 #17 的暂存、提交、复审和关闭证据只包含 #17 文件。后续票据接手 WIP 时先解决 ticket/snapshot 冗余身份字段的一致性边界。
+- #18 只交付连接建立与 `session.authenticate`。`presence.enter`/snapshot 属于 #19，resume/recover 属于 #20，跨 AuthSession takeover 属于 Slice 3；#18 对这些请求返回 `REQUEST_TYPE_UNSUPPORTED`，不伪造行为。
+- Presence WIP 保留在 stash（见 1.1），未进入任何 #18 提交。
 - CAPTCHA provider、完整发布浏览器矩阵、容量/soak 或 PublicV1Gate 完成声明。
 
 ## 7. 下一步
 
-1. 复核工作树仍只保留 Presence 模型与 migration `0005` WIP。
-2. 读取 Issue #18 正文/评论和实时 blocker/assignee，按 issue tracker 约定认领后使用 `/implement #18`。
-3. #19 等 #17/#18，#20 等 #19；每张票只按自身验收推进，父级 Slice 2 仅在 #17–#20 的共同证据齐备后提升。
+1. 复核工作树只含本次 #18 提交，并按 1.1 确认 Presence WIP 仍可从 stash 与备份分支恢复。
+2. 读取 Issue #19 正文/评论和实时 blocker/assignee，按 issue tracker 约定认领后使用 `/implement #19`。
+3. #20 等 #19；每张票只按自身验收推进，父级 Slice 2 仅在 #17–#20 的共同证据齐备后提升。
 
 ## 8. 权威来源
 
@@ -130,13 +149,14 @@ git log -8 --decorate --oneline
 | 领域名称和定义 | `CONTEXT.md` |
 | 长期认证决策 | `docs/adr/0005-0008` |
 | API、状态机、H5、运维测试机制 | `docs/new_engine/08`、`13`、`15`、`16` |
+| WebSocket 协议目录 | `docs/new_engine/11_PROTOCOL_CATALOG.md` |
+| 运行时会话分层 | `docs/new_engine/03_RUNTIME_SESSIONS.md` |
 | 需求证据成熟度 | `docs/new_engine/17_REQUIREMENTS_TRACEABILITY.md` |
-| 当前实现与验证结果 | `docs/new_engine/18_IMPLEMENTATION_STATUS.md` |
+| 当前实现与验证结果 | `docs/new_engine/18_IMPLEMENTATION_STATUS.md` 第 3.11 节 |
 | 实施顺序 | `docs/new_engine/10_ROADMAP.md`、`plans/m0-e1-tracer-bullets.md` |
-| 已关闭认证修订规格 | GitHub Issue #10 |
-| 最近完成 ticket | GitHub Issue #17、`docs/new_engine/18_IMPLEMENTATION_STATUS.md` 第 3.10 节 |
-| 当前实施入口 | GitHub Issue #18；父级追踪见 `plans/m0-e1-tracer-bullets.md` 的 Character Slice 2 |
-| 后续 Slice 2 票据 | GitHub Issues #18、#19、#20，按各自 `Blocked by` 推进 |
+| 最近完成 ticket | GitHub Issue #18 |
+| 当前实施入口 | GitHub Issue #19；父级追踪见 `plans/m0-e1-tracer-bullets.md` 的 Character Slice 2 |
+| 后续 Slice 2 票据 | GitHub Issues #19、#20，按各自 `Blocked by` 推进 |
 
 ## 9. 工程与证据边界
 
@@ -146,4 +166,4 @@ git log -8 --decorate --oneline
 - PostgreSQL 测试与全量 pytest 严格串行，避免数据库和临时目录竞争。
 - 结构检查、局部测试、内部候选或 163 smoke 都不能提升 PublicV1Gate。
 - 现行事实只更新本入口、17/18、计划或对应权威文档；归档只用于历史追溯。
-- 当前本地 #17 提交尚未 push；本次关闭授权不包含 push，只有用户另行明确授权后才推送。
+- 当前本地 #18 提交尚未 push；本次关闭授权不包含 push，只有用户另行明确授权后才推送。
