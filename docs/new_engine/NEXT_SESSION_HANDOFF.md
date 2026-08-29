@@ -23,8 +23,8 @@ git log -8 --decorate --oneline
 
 - 分支是 `main`。快照时工作树除本文件外应干净：Issue #18 的实现、测试与证据同步已提交。
 - `HEAD` 必须至少包含 Issue #18 的实现提交 `79f91a6` 与随后的证据/交接提交，并保留 #17 的 `21449cf`、`ba80f9d`、`2e119d5`、`f615d08`、`ee2b023`、`7266fd8`、`b52da13`、`0858610`、`03340a8`、`e48694e`、`97d3eba`。出现 behind 或关键提交缺失时先审计提交来源。
-- **权威仓库是 `tomatoj23/New_Mud_HY`**（`origin` 指向它，代码与 Issues 同属该仓库）。`tomatoj23/New_Mud_Codex` 是迁移前的旧仓库，已不再使用：不得向它推送代码，也不得在它上面创建、认领或关闭 Issue。使用 `gh issue` 时如未自动解析到 `New_Mud_HY`，显式带 `-R tomatoj23/New_Mud_HY`。
-- **待办（需项目所有者裁决）**：Issues #1–#21 目前仍只存在于旧仓库 `New_Mud_Codex`，尚未迁移到 `New_Mud_HY`。因此本文件引用的 Issue 编号在权威仓库中暂时无法解析；在本条解决前，读取 Issue 内容可回查旧仓库，但任何写入操作都要先在 `New_Mud_HY` 建立对应票据。
+- **权威仓库是 `tomatoj23/New_Mud_HY`**（`origin` 指向它，代码与 Issues 同属该仓库）。所有推送、`gh issue` 创建/认领/关闭与评论都只在这里进行；如命令未自动解析到该仓库，显式带 `-R tomatoj23/New_Mud_HY`。除此之外的一切远程仓库都视为已废弃，不得读写。
+- **票据编号说明**：本文件引用的 Issue #1–#21 沿用迁移前的编号序列，这些票据尚未在权威仓库中重建。读取历史背景时按编号回查，但任何新建、认领或关闭操作只针对权威仓库 `New_Mud_HY` 里的票据。
 - GitHub 原生子票 #11–#18 均已关闭。#19 声明阻塞于 #17/#18，#20 声明阻塞于 #19。
 - 当前工作入口是 #19（`presence.enter` 与最小场景 snapshot）。父级 Slice 2 清单只追踪贡献与防止越界，不把 #20 验收并入 #19。
 
@@ -73,7 +73,7 @@ python -m venv .venv                       # 全局 CPython 3.14.2
 
 ### 2.3 已知缺陷：Playwright 三视口 E2E 不稳定（发现于 #18，但不由 #18 引入）
 
-本缺陷在 Issue #18 收尾阶段的三视口验证中暴露；归因显示它不是 #18 引入的回归，因此 #18 维持关闭，由 GitHub Issue #21 独立跟踪（#21 正文已注明发现来源）。注意 #21 与 #18 一样创建在旧仓库 `New_Mud_Codex`（见第 1 节），迁移后需按新编号对齐。
+本缺陷在 Issue #18 收尾阶段的三视口验证中暴露；归因显示它不是 #18 引入的回归，因此 #18 维持关闭，由 GitHub Issue #21 独立跟踪（#21 正文已注明发现来源）。注意 #21 与 #18 的编号沿用迁移前的序列（见第 1 节），在权威仓库重建票据时需重新对齐编号。
 
 **现象**：同一套 E2E 连续运行，失败数随运行次数递增且不能稳定复现——污染库上依次为 `2 failed` → `13 failed`，换用干净库后为 `13 passed / 6 failed / 8 skipped`。单独运行任一 spec 或任一视口都能通过。桌面视口始终全绿，失败集中在 `mobile-modern-high-dpi` 与 `mobile-ultrawide-landscape`。
 
@@ -83,7 +83,7 @@ python -m venv .venv                       # 全局 CPython 3.14.2
 
 **归因证据**：干净库上 6 个失败里 **4 个是 `auth-flow.spec.ts` 的既有测试**（#17 时期编写，#18 未改动），说明失败不来自本票改动。
 
-**修复方向**：让 E2E 后端常驻两个 heartbeat worker（或在测试环境显式刷新 security-notification heartbeat），并在每次运行前重置数据库（`flush` 或使用独立库名，例如本次验证用的 `new_mud_e2e_clean`）。已开 GitHub Issue #21 跟踪，并列入下方 Issue 索引（同样位于旧仓库，迁移后需重新建立）。
+**修复方向**：让 E2E 后端常驻两个 heartbeat worker（或在测试环境显式刷新 security-notification heartbeat），并在每次运行前重置数据库（`flush` 或使用独立库名，例如本次验证用的 `new_mud_e2e_clean`）。已开 GitHub Issue #21 跟踪，并列入下方 Issue 索引（编号沿用迁移前序列，见第 1 节）。
 
 **当前约定**：#18 及后续票据的 E2E 证据以 `desktop-chromium` 视口为准；三视口套件在缺陷修复前不作为关闭门禁。
 
