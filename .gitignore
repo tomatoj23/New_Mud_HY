@@ -32,6 +32,7 @@ Thumbs.db
 .agent/
 .agents/
 .claude/
+.codebuddy/
 .qoder/
 .trae/
 skills-lock.json

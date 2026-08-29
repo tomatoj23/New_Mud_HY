@@ -1,11 +1,11 @@
 # Windows 主开发与 Ubuntu Server VM 部署验证方案
 
-> 状态：本方案取代提交 `56ba215` 引入的 Ubuntu Desktop 主开发迁移方案。Windows 继续作为主开发环境，`tomatoj23/New_Mud_Codex` 继续作为唯一权威仓库。
+> 状态：本方案取代提交 `56ba215` 引入的 Ubuntu Desktop 主开发迁移方案。Windows 继续作为主开发环境，`tomatoj23/New_Mud_HY` 继续作为唯一权威仓库。
 
 ## 1. 目标与边界
 
 - 日常开发、VS Code、Codex、TDD、提交和推送都留在 Windows。
-- `tomatoj23/New_Mud_Codex` 保持正常可写，不执行 freeze 或 Archive。
+- `tomatoj23/New_Mud_HY` 保持正常可写，不执行 freeze 或 Archive。
 - 本地 Ubuntu Server VM 只部署并验证已经提交且 CI 通过的精确 commit。
 - VM 验证 Linux 依赖、PostgreSQL、文件权限、systemd、单 Daphne、健康检查、重启和可重建性。
 - VM 使用全新空数据库，不读取、复制、覆盖或删除 Windows 数据库。
@@ -19,7 +19,7 @@
 | 项目 | 固定值 |
 | --- | --- |
 | 主开发环境 | 当前 Windows 工作区 |
-| 权威仓库 | `https://github.com/tomatoj23/New_Mud_Codex.git` |
+| 权威仓库 | `https://github.com/tomatoj23/New_Mud_HY.git` |
 | 废弃仓库 | `tomatoj23/New_Mud_Linux`；由项目所有者删除，Codex 不操作 |
 | 虚拟化 | Hyper-V Generation 2 |
 | 客体系统 | Ubuntu 26.04 LTS Server x86_64 |

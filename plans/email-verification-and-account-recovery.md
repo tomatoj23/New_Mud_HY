@@ -8,7 +8,7 @@
 
 **Historical boundary**: Issue #9、原 E1 / Slice 1 与 `AUTH-001/002` 保持当时已验证事实
 
-**Published spec**: [GitHub Issue #10](https://github.com/tomatoj23/New_Mud_Codex/issues/10)
+**Published spec**: [GitHub Issue #10](https://github.com/tomatoj23/New_Mud_HY/issues/10)
 **Published tickets**: Issues #11–#16；原生阻塞链为 `#11 -> #12 -> #13 -> #14 -> #15 -> #16`
 
 本文件是交给 `/to-spec`、`/to-tickets` 与后续 `/implement` 的批准计划，不是需求权威。实现前必须先完成第 1 节的权威修订；任何权威来源仍描述 RecoveryCode 注册/恢复时，业务代码保持不变。
